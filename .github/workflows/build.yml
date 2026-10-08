@@ -1,0 +1,15 @@
+name: Application CI
+on:
+  push:
+    branches: [ "main" ]
+jobs:
+  build:
+    name: Build App
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Docker build
+        run: |
+          docker build . -t ghcr.io/sic-sic/voteplus
+          docker login ghcr.io --username ${{ secrets.DOCKERUSERNAME }} --password ${{ secrets.DOCKERPASSWORD }}
+          docker push ghcr.io/sic-sic/voteplus
