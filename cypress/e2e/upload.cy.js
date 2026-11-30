@@ -13,35 +13,40 @@ describe('uploader', () => {
     })
 
     after(() => {
+        if (pelerins !== undefined) { 
         const formatted = `[\n${pelerins.map(item => JSON.stringify(item)).join(',\n')}\n]`;
         cy.writeFile('cypress/fixtures/pelerins.json', formatted, 'utf-8');
+        }
     })
 
     it('upload', () => {
         cy.intercept('POST', 'https://mdhmali.net/Pelerin/save_scan2').as('save');
-        cy.env('PHONE_NUMBER').then(phoneNumber => {
-            cy.fixture('pelerins.json').then((fixture) => {
-                pelerins = [...fixture];
-                fixture.forEach((pelerin) => {
-                    reloadUntilPhotoVisible(10);
-                    cy.get('input#photo', { log: false }).selectFile('../PASSPORTS/' + pelerin.documentNumber + '.jpg');
-                    cy.get('#detected > canvas', { log: false }).should('be.visible');
-                    cy.get('button#parse', { log: false }).click();
-                    cy.get('body').then(($body) => {
-                        if ($body.find('#pcards').is(':visible')) {
-                            cy.get('#nom', { log: false }).should('be.visible');
-                            cy.get('#nom', { log: false })
-                                .invoke('val', phoneNumber)
-                                .trigger('input', { log: false });
-                            cy.get('.col-mb-12 > .input-group > .form-control', { log: false }).click();
-                            cy.wait('@save', { log: false }).then((res) => {
-                                if (res.response && [303].includes(res.response.statusCode)) {
-                                    cy.get
-                                    pelerins.splice(pelerins.findIndex(p => p.documentNumber === pelerin.documentNumber), 1);
-                                }
-                            })
-                        }
-                    })
+        cy.fixture('pelerins.json').then((fixture) => {
+            pelerins = [...fixture];
+            fixture.forEach((pelerin) => {
+                reloadUntilPhotoVisible(10);
+                cy.get('input#photo', { log: false }).selectFile('../PASSPORTS/' + pelerin.documentNumber + '.jpg');
+                cy.get('#detected > canvas', { log: false }).should('be.visible');
+                cy.get('button#parse', { log: false }).click();
+                cy.get('body').then(($body) => {
+                    if ($body.find('#pcards').is(':visible')) {
+                        cy.get('#nom', { log: false }).should('be.visible');
+                        cy.get('#nom', { log: false })
+                            .invoke('val', Cypress.env('PHONE_NUMBER'))
+                            .trigger('input', { log: false });
+                        cy.get('.col-mb-12 > .input-group > .form-control', { log: false }).click();
+                        cy.wait('@save', { log: false }).then((res) => {
+                            if (res.response && [303].includes(res.response.statusCode)) {
+                                cy.get('body').then(($body2) => {
+                                    const $error = $body2.find('.alert.alert-danger');
+                                    const isError = $error.length > 0 && $error.is(':visible');
+                                    if (!isError) {
+                                        pelerins.splice(pelerins.findIndex(p => p.documentNumber === pelerin.documentNumber), 1);
+                                    }
+                                })
+                            }
+                        })
+                    }
                 })
             })
         })

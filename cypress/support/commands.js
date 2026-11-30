@@ -24,32 +24,32 @@
 // -- This will overwrite an existing command --
 // Cypress.Commands.overwrite('visit', (originalFn, url, options) => { ... })
 Cypress.Commands.add('login', () => {
-    cy.env(['USERNAME', 'PASSWORD']).then(({ username, password }) => {
-        cy.session(
-            [username, password], // Unique ID for this session
-            () => {
-                cy.visit('https://mdhmali.net');
-                cy.get('.card > .card-body > form > :nth-child(1) > .input-group > .form-control', { log: false })
-                    .invoke('removeAttr', 'disabled')
-                    .invoke('val', username)
-                    .trigger('input', { log: false });
-                cy.get('input[name=mdp]', { log: false })
-                    .invoke('removeAttr', 'disabled')
-                    .invoke('val', password)
-                    .trigger('input', { log: false });
-                cy.get('.card > .card-body > form > .col-12 > .form-group > #login', { log: false })
-                    .invoke('removeAttr', 'disabled')
-                    .click();
+    const username = Cypress.env('USERNAME')
+    const password = Cypress.env('PASSWORD')
+    cy.session(
+        [username, password], // Unique ID for this session
+        () => {
+            cy.visit('https://mdhmali.net');
+            cy.get('.card > .card-body > form > :nth-child(1) > .input-group > .form-control', { log: false })
+                .invoke('removeAttr', 'disabled')
+                .invoke('val', username)
+                .trigger('input', { log: false });
+            cy.get('input[name=mdp]', { log: false })
+                .invoke('removeAttr', 'disabled')
+                .invoke('val', password)
+                .trigger('input', { log: false });
+            cy.get('.card > .card-body > form > .col-12 > .form-group > #login', { log: false })
+                .invoke('removeAttr', 'disabled')
+                .click();
 
-                cy.get('.navbar-nav', { log: false }).should('be.visible');
+            cy.get('.navbar-nav', { log: false }).should('be.visible');
+        },
+        {
+            cacheAcrossSpecs: true, // Persists session across different specs and reruns
+            validate() {
+                // Optional: verify the session is still valid before restoring
+                // cy.request('/api/user').its('status').should('eq', 200)
             },
-            {
-                cacheAcrossSpecs: true, // Persists session across different specs and reruns
-                validate() {
-                    // Optional: verify the session is still valid before restoring
-                    // cy.request('/api/user').its('status').should('eq', 200)
-                },
-            }
-        )
-    })
+        }
+    )
 })
