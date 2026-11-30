@@ -5,66 +5,68 @@ Cypress.on('uncaught:exception', (err, runnable) => {
 })
 
 describe('uploader', () => {
-    const errors = [];
+    let pelerins;
 
     before(() => {
-        cy.visit('https://mdhmali.net');
-        cy.get('.card > .card-body > form > :nth-child(1) > .input-group > .form-control').type('CHERIFLA2025');
-        cy.get('input[name=mdp]').type('CH3174CH');
-        cy.get('.card > .card-body > form > .col-12 > .form-group > #login').click();
-        cy.get('.navbar-nav').should('be.visible');
+        cy.login();
+        cy.visit('https://mdhmali.net/Scan/loading');
     })
 
     after(() => {
-        cy.writeFile('Erreurs.txt', errors.join('\n'), 'utf-8');
+        const formatted = `[\n${pelerins.map(item => JSON.stringify(item)).join(',\n')}\n]`;
+        cy.writeFile('cypress/fixtures/pelerins.json', formatted, 'utf-8');
     })
 
-
-    function detectError($form, pelerin) {
-        // Extract values instantly using jQuery wrapper
-        const lastName = $form.find('#lastName').val();
-        const firstName = $form.find('#otherNames').val();
-        const documentNumber = $form.find('#documentNumber').val();
-        const delivryDate = $form.find('#delivryDate').val();
-        const birthDate = $form.find('#birthDate').val();
-        const expiryDate = $form.find('#expiryDate').val();
-        const sex = $form.find('#sex').val();
-        const nationality = $form.find('#nationality').val();
-
-        let error = '';
-        if (firstName !== pelerin.firstName) error += `Prénom ( ${firstName} ≠ ${pelerin.firstName} ) | `;
-        if (lastName !== pelerin.lastName) error += `Nom ( ${lastName} ≠ ${pelerin.lastName} ) | `;
-        if (documentNumber !== pelerin.documentNumber) error += `Passport ( ${documentNumber} ≠ ${pelerin.documentNumber} ) | `;
-        if (birthDate !== pelerin.birthDate) error += `Date naissance ( ${birthDate} ≠ ${pelerin.birthDate} ) | `;
-        if (delivryDate !== pelerin.delivryDate) error += `Date de delivrance ( ${delivryDate} ≠ ${pelerin.delivryDate} ) | `;
-        if (expiryDate !== pelerin.expiryDate) error += `Date d'expiration ( ${expiryDate} ≠ ${pelerin.expiryDate} ) | `;
-        if (sex !== pelerin.sex) error += `Sexe ( ${sex} ≠ ${pelerin.sex} ) | `;
-        if (nationality !== pelerin.nationality) error += `Sexe ( ${nationality} ≠ ${pelerin.nationality} ) | `;
-
-        if (error.length > 0) {
-            return `Erreur sur ${pelerin.firstName} ${pelerin.lastName} avec passport: ${pelerin.documentNumber}. Détails: ${error}`
-        }
-
-        return undefined;
-    }
-
     it('upload', () => {
-        cy.visit('https://mdhmali.net/Scan/loading');
-        cy.fixture('pelerins.json').then((fixture) => {
-            fixture.forEach(pelerin => {
-                cy.get('input#photo').should('be.visible');
-                cy.get('input#photo').selectFile('cypress/downloads/' + pelerin.documentNumber + '.jpg');
-                cy.get('#detected > canvas').should('be.visible');
-                cy.get('button#parse').click();
-                cy.get('#nom').should('be.visible');
-                cy.get('#nom').type('76463174');
-                cy.get('form').then(($form) => {
-                    const error = detectError($form, pelerin);
-                    if (error) errors.push(error);
-                });
-                cy.get(':nth-child(13) > .col-mb-4 > .input-group > input.form-control').type('badsidibe73@gmail.com');
-                cy.get('.col-mb-12 > .input-group > .form-control').click();
-            });
+        cy.intercept('POST', 'https://mdhmali.net/Pelerin/save_scan2').as('save');
+        cy.env('PHONE_NUMBER').then(phoneNumber => {
+            cy.fixture('pelerins.json').then((fixture) => {
+                pelerins = [...fixture];
+                fixture.forEach((pelerin) => {
+                    reloadUntilPhotoVisible(10);
+                    cy.get('input#photo', { log: false }).selectFile('../PASSPORTS/' + pelerin.documentNumber + '.jpg');
+                    cy.get('#detected > canvas', { log: false }).should('be.visible');
+                    cy.get('button#parse', { log: false }).click();
+                    cy.get('body').then(($body) => {
+                        if ($body.find('#pcards').is(':visible')) {
+                            cy.get('#nom', { log: false }).should('be.visible');
+                            cy.get('#nom', { log: false })
+                                .invoke('val', phoneNumber)
+                                .trigger('input', { log: false });
+                            cy.get('.col-mb-12 > .input-group > .form-control', { log: false }).click();
+                            cy.wait('@save', { log: false }).then((res) => {
+                                if (res.response && [303].includes(res.response.statusCode)) {
+                                    cy.get
+                                    pelerins.splice(pelerins.findIndex(p => p.documentNumber === pelerin.documentNumber), 1);
+                                }
+                            })
+                        }
+                    })
+                })
+            })
         })
-    });
+    })
+
+    function reloadUntilPhotoVisible(retriesLeft = 5) {
+        console.log('reloading until photo', retriesLeft);
+        // Wait briefly for initial render/hydration, then inspect the DOM synchronously
+        cy.get('body', { log: false }).then(($body) => {
+            const $photo = $body.find('input#photo')
+            const isVisible = $photo.length > 0 && $photo.is(':visible')
+
+            if (isVisible) {
+                return
+            }
+
+            if (retriesLeft <= 0) {
+                throw new Error('input#photo never became visible after multiple reloads')
+            }
+
+            // Reload and try again
+            cy.log(`input#photo not visible, reloading... (${retriesLeft} retries left)`)
+            cy.reload({ log: false })
+            cy.wait(1000, { log: false }) // Optional: give the flaky server a moment to settle
+            reloadUntilPhotoVisible(retriesLeft - 1)
+        })
+    }
 })
