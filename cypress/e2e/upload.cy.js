@@ -14,8 +14,8 @@ describe('uploader', () => {
 
     after(() => {
         if (pelerins !== undefined) { 
-        const formatted = `[\n${pelerins.map(item => JSON.stringify(item)).join(',\n')}\n]`;
-        cy.writeFile('cypress/fixtures/pelerins.json', formatted, 'utf-8');
+            const formatted = `[\n${pelerins.map(item => JSON.stringify(item)).join(',\n')}\n]`;
+            cy.writeFile('cypress/fixtures/pelerins.json', formatted, 'utf-8');
         }
     })
 
@@ -37,13 +37,7 @@ describe('uploader', () => {
                         cy.get('.col-mb-12 > .input-group > .form-control', { log: false }).click();
                         cy.wait('@save', { log: false }).then((res) => {
                             if (res.response && [303].includes(res.response.statusCode)) {
-                                cy.get('body').then(($body2) => {
-                                    const $error = $body2.find('.alert.alert-danger');
-                                    const isError = $error.length > 0 && $error.is(':visible');
-                                    if (!isError) {
-                                        pelerins.splice(pelerins.findIndex(p => p.documentNumber === pelerin.documentNumber), 1);
-                                    }
-                                })
+                                pelerins.splice(pelerins.findIndex(p => p.documentNumber === pelerin.documentNumber), 1);
                             }
                         })
                     }
